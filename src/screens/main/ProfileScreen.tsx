@@ -1,4 +1,4 @@
-// src/screens/main/ProfileScreen.tsx
+
 import React, { useEffect } from 'react';
 import {
   View,
@@ -26,6 +26,8 @@ import {
 import { useAuth } from '../../providers/AuthProvider';
 import { useSyncData } from '../../hooks/useSyncData';
 import { useIsFocused } from '@react-navigation/native';
+import { Alert } from 'react-native';
+import { supabase } from '../../services/supabase';
 
 export const ProfileScreen = ({ navigation }: any) => {
   const { user } = useAuth();
@@ -113,7 +115,22 @@ export const ProfileScreen = ({ navigation }: any) => {
             <ActivityCard icon={Bell} title="Notifications" onPress={() => navigation.navigate('ManageNotifications')} />
             <ActivityCard icon={Bookmark} title="Saved" onPress={() => navigation.navigate('SavedItems')} />
             <ActivityCard icon={Users} title="Follows" onPress={() => navigation.navigate('Follows')} />
-            <ActivityCard icon={Diamond} title="Subscriptions" onPress={() => navigation.navigate('Subscriptions')} />
+            <ActivityCard icon={Diamond} title="Subscriptions" 
+                onPress={async () => {
+                  const { data } = await supabase
+                    .from('products')
+                    .select('id')
+                    .eq('user_id', user?.id)
+                    .eq('status', 'Active')
+                    .limit(1);
+                  
+                  if (!data || data.length === 0) {
+                    Alert.alert('Not available', 'Post an ad first to access Subscriptions.');
+                    return;
+                  }
+                  navigation.navigate('Subscriptions');
+                }} 
+              />
           </View>
         </View>
 

@@ -48,7 +48,7 @@ export const AdminQueueScreen = () => {
       const sellerIds    = queueData.map((q: any) => q.seller_id);
 
       const [promotionsRes, productsRes, sellersRes] = await Promise.all([
-        supabase.from('promotions').select('id, plan_duration, amount_paid').in('id', promotionIds),
+        supabase.from('promotions').select('id, plan_duration, amount_paid, bundle_name').in('id', promotionIds),
         supabase.from('products').select('id, title, images, price').in('id', productIds),
         supabase.from('profiles').select('id, full_name, phone_number').in('id', sellerIds),
       ]);
@@ -90,21 +90,51 @@ export const AdminQueueScreen = () => {
           onPress: async () => {
             setProcessing(true);
             try {
-              // Find available slot
-              const { data: slots } = await supabase
+              // Determine slot purpose from the promotion
+              const { data: promotion } = await supabase
+                .from('promotions')
+                .select('bundle_name')
+                .eq('id', item.promotion_id)
+                .single();
+
+              const slotPurpose = promotion?.bundle_name ? 'bundle' : 'standalone';
+
+              // If this seller was offered and is holding a reserved slot (set
+              // when admin contacted them off the waitlist), that slot is theirs
+              // — use it instead of pulling from the general open pool, so
+              // someone else can't take a slot that was being held for them.
+              const { data: heldSlots } = await supabase
                 .from('carousel_slots')
                 .select('*')
-                .eq('is_available', true)
-                .order('slot_number', { ascending: true })
+                .eq('seller_id', item.seller_id)
+                .eq('slot_type', 'held')
+                .eq('slot_purpose', slotPurpose)
                 .limit(1);
 
-              if (!slots || slots.length === 0) {
-                Alert.alert('No Slots Available', 'All 3 carousel slots are currently full.');
-                setProcessing(false);
-                return;
+              let slot = heldSlots && heldSlots.length > 0 ? heldSlots[0] : null;
+
+              if (!slot) {
+                // Not a held reservation — find any open slot matching the purpose
+                const { data: openSlots } = await supabase
+                  .from('carousel_slots')
+                  .select('*')
+                  .eq('is_available', true)
+                  .eq('slot_purpose', slotPurpose)
+                  .eq('slot_type', 'empty')
+                  .order('slot_number', { ascending: true })
+                  .limit(1);
+
+                if (!openSlots || openSlots.length === 0) {
+                  Alert.alert(
+                    'No Slots Available',
+                    `All ${slotPurpose} carousel slots are currently full.`
+                  );
+                  setProcessing(false);
+                  return;
+                }
+                slot = openSlots[0];
               }
 
-              const slot = slots[0];
               const now  = new Date();
               const durationDays: Record<string, number> = {
                 '1_week': 7, '1_month': 30, '3_months': 90,
@@ -134,6 +164,21 @@ export const AdminQueueScreen = () => {
                 status:      'approved',
                 reviewed_at: now.toISOString(),
               }).eq('id', item.id);
+
+              // Auto-reject any overflow pending submissions of the same slot purpose
+              await supabase.rpc('reject_overflow_carousel_queue', {
+                p_slot_purpose: slotPurpose,
+              });
+
+              // Clear this seller's waitlist entry for this plan now that their
+              // slot is active — otherwise a fulfilled offer would linger and
+              // only get cleaned up by the expiry sweep.
+              await supabase
+                .from('promotion_waitlist')
+                .delete()
+                .eq('seller_id', item.seller_id)
+                .eq('promotion_type', 'carousel')
+                .eq('bundle_name', promotion?.bundle_name ?? 'carousel');
 
               await fetchQueue();
               Alert.alert('Approved!', 'The carousel slot has been activated.');
@@ -194,6 +239,11 @@ export const AdminQueueScreen = () => {
             <Text style={styles.sellerName}>{item.seller?.full_name ?? 'Unknown seller'}</Text>
             <Text style={styles.planText}>
               {DURATION_LABELS[item.promotion?.plan_duration] ?? item.promotion?.plan_duration} · ₦{Number(item.promotion?.amount_paid ?? 0).toLocaleString()}
+            </Text>
+            <Text style={styles.slotTypeText}>
+              {item.promotion?.bundle_name
+                ? `Bundle slot (${item.promotion.bundle_name.replace(/_/g, ' ')})`
+                : 'Standalone slot'}
             </Text>
           </View>
         </View>
@@ -305,6 +355,7 @@ const styles = StyleSheet.create({
   productPrice:       { fontSize: 14, fontWeight: '700', color: GREEN, marginBottom: 2 },
   sellerName:         { fontSize: 13, color: GRAY, marginBottom: 2 },
   planText:           { fontSize: 12, color: GRAY },
+  slotTypeText:       { fontSize: 11, fontWeight: '600', color: GREEN, marginTop: 2 },
   submittedAt:        { fontSize: 12, color: GRAY, marginBottom: 12 },
   actions:            { flexDirection: 'row', gap: 10 },
   rejectBtn:          { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: '#DC2626' },

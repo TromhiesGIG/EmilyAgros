@@ -184,13 +184,13 @@ export const UseCreditsScreen = ({ navigation, route }: any) => {
             </TouchableOpacity>
           );
         }}
-        ListEmptyComponent={
+                ListEmptyComponent={
           credits.length > 0 ? (
             <View style={styles.emptyCredits}>
               <Text style={styles.emptyTitle}>No active ads</Text>
               <Text style={styles.emptySub}>Post an ad first to apply a credit to it.</Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 

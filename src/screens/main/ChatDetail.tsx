@@ -61,7 +61,7 @@ export const ChatDetail = ({ route, navigation }: any) => {
 
   const flatListRef    = useRef<FlatList>(null);
   // Fix 3: stable ref for recording interval
-  const recordingTimer = useRef<NodeJS.Timeout | null>(null);
+  const recordingTimer = useRef<any>(null);
 
   // Fix 4: hide bottom tab bar
   useEffect(() => {

@@ -38,7 +38,8 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-font",
-      "expo-audio"
+      "expo-audio",
+      "expo-sharing"
     ]
   }
 }

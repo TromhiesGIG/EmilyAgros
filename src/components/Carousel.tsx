@@ -37,7 +37,7 @@ export const Carousel: React.FC<Props> = ({ onAdPress }) => {
   const [slides, setSlides]           = useState<SlideItem[]>([]);
   const [loading, setLoading]         = useState(true);
   const [activeSlide, setActiveSlide] = useState(0);
-  const scrollViewRef                 = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<any>(null);
 
     useEffect(() => {
     fetchCarouselSlots();

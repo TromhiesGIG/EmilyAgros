@@ -92,64 +92,67 @@ export const MyPromotionsScreen: React.FC<Props> = ({ navigation }) => {
     return new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  const renderPromotion = ({ item }: { item: SellerPromotionSummary }) => {
-    const statusCfg = STATUS_CONFIG[item.status] ?? STATUS_CONFIG.expired;
+    const daysLeft = (iso: string | null): number => {
+    if (!iso) return 0;
+    return Math.max(0, Math.floor((new Date(iso).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+  };
+
+  const formatDateShort = (iso: string | null): string => {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' });
+  };
+
+  const getTypeLabel = (item: SellerPromotionSummary): string => {
+    const base = TYPE_LABELS[item.promotion_type] ?? item.promotion_type;
+    if (Number(item.amount_paid) === 0 && item.bundle_name) {
+      const plan = item.bundle_name
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (c: string) => c.toUpperCase());
+      return `${base} (${plan})`;
+    }
+    return base;
+  };
+
+  const renderPromotion = ({ item, index }: { item: SellerPromotionSummary; index: number }) => {
+    const days        = daysLeft(item.expires_at);
+    const isExpiring  = days <= 3 && item.status === 'active';
+    const isPaid      = Number(item.amount_paid) > 0;
+    const isLast      = index === filtered.length - 1;
 
     return (
-      <View style={styles.card}>
-        {/* Top row: type + status badge */}
-        <View style={styles.cardTopRow}>
-          <View style={styles.typeRow}>
-            {TYPE_ICONS[item.promotion_type]}
-            <Text style={styles.typeLabel}>{TYPE_LABELS[item.promotion_type] ?? item.promotion_type}</Text>
-            {item.bundle_name && (
-              <Text style={styles.bundleLabel}>({item.bundle_name.replace(/_/g, ' ')})</Text>
+      <View style={[styles.row, !isLast && styles.rowBorder]}>
+        {item.product_image ? (
+          <Image source={{ uri: item.product_image }} style={styles.productImage} resizeMode="cover" />
+        ) : (
+          <View style={[styles.productImage, styles.productImagePlaceholder]} />
+        )}
+        <View style={styles.rowRight}>
+          <Text style={styles.productName} numberOfLines={1}>{item.product_title ?? 'Product'}</Text>
+          <View style={styles.badgeRow}>
+            <View style={styles.typeBadge}>
+              <Text style={styles.typeBadgeText}>{getTypeLabel(item)}</Text>
+            </View>
+            {isPaid && (
+              <Text style={styles.paidLabel}>₦{Number(item.amount_paid).toLocaleString()}</Text>
             )}
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
-            <Text style={[styles.statusText, { color: statusCfg.color }]}>{statusCfg.label}</Text>
-          </View>
+          {item.status === 'active' && item.expires_at && (
+            <Text style={styles.dateText}>
+              Ends {formatDateShort(item.expires_at)}{' '}
+              <Text style={{ color: isExpiring ? '#D97706' : GREEN }}>
+                · {days} day{days !== 1 ? 's' : ''} left
+              </Text>
+            </Text>
+          )}
+          {['expired', 'rejected', 'cancelled'].includes(item.status) && item.expires_at && (
+            <Text style={styles.dateText}>
+              Ended {formatDateShort(item.expires_at)}
+            </Text>
+          )}
+          {item.status === 'pending' && (
+            <Text style={[styles.dateText, { color: '#D97706' }]}>Under review</Text>
+          )}
         </View>
-
-        {/* Plan duration */}
-        <Text style={styles.durationText}>{PLAN_DURATION_LABELS[item.plan_duration]}</Text>
-
-        {/* Dates */}
-        <View style={styles.datesRow}>
-          <View style={styles.dateCol}>
-            <Text style={styles.dateLabel}>Started</Text>
-            <Text style={styles.dateValue}>{formatDate(item.starts_at)}</Text>
-          </View>
-          <View style={styles.dateCol}>
-            <Text style={styles.dateLabel}>Expires</Text>
-            <Text style={styles.dateValue}>{formatDate(item.expires_at)}</Text>
-          </View>
-          <View style={styles.dateCol}>
-            <Text style={styles.dateLabel}>Paid</Text>
-            <Text style={styles.dateValue}>₦{Number(item.amount_paid).toLocaleString()}</Text>
-          </View>
-        </View>
-
-        {/* Views (active only) */}
-        {item.status === 'active' && (
-          <View style={styles.viewsRow}>
-            <Eye size={14} color={GRAY} />
-            <Text style={styles.viewsText}>{item.view_count.toLocaleString()} views</Text>
-          </View>
-        )}
-
-        {/* Renew button (expired) */}
-        {['expired', 'rejected'].includes(item.status) && (
-          <TouchableOpacity
-            style={styles.renewBtn}
-            onPress={() =>
-              navigation.navigate('PromotionType', { productId: item.product_id })
-            }
-            activeOpacity={0.85}
-          >
-            <Text style={styles.renewBtnText}>Renew</Text>
-          </TouchableOpacity>
-        )}
       </View>
     );
   };
@@ -234,6 +237,17 @@ const styles = StyleSheet.create({
   tabActive:      { borderBottomWidth: 2, borderBottomColor: GREEN },
   tabText:        { fontSize: 13, color: GRAY, fontWeight: '500' },
   tabTextActive:  { color: GREEN, fontWeight: '700' },
+  row:                     { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 },
+  rowBorder:               { borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
+  productImage:            { width: 72, height: 72, borderRadius: 8, marginRight: 12, flexShrink: 0 },
+  productImagePlaceholder: { backgroundColor: '#F3F4F6' },
+  rowRight:                { flex: 1 },
+  productName:             { fontSize: 15, fontWeight: '600', color: '#111827', marginBottom: 6 },
+  badgeRow:                { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  typeBadge:               { backgroundColor: '#F3F4F6', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 },
+  typeBadgeText:           { fontSize: 12, fontWeight: '600', color: '#374151' },
+  paidLabel:               { fontSize: 12, color: GRAY },
+  dateText:                { fontSize: 13, color: GRAY },
   center:         { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   emptyText:      { fontSize: 15, color: GRAY, textAlign: 'center', marginBottom: 16 },
   emptyBtn:       { backgroundColor: GREEN, borderRadius: 10, paddingHorizontal: 24, paddingVertical: 12 },

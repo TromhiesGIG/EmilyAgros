@@ -66,7 +66,7 @@ export async function getSellerActiveAds(sellerId: string) {
     .from('products')
     .select('id, title, price, images, status')
     .eq('user_id', sellerId)
-    .eq('status', 'Active')
+    .in('status', ['Active', 'active'])
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
@@ -148,19 +148,92 @@ export async function useSearchAdCredit(
 
   // 3. Create search_ad promotion (free — paid through bundle)
   const now = new Date();
-  await supabase.from('promotions').insert({
+    await supabase.from('promotions').insert({
     seller_id:      sellerId,
     product_id:     productId,
     promotion_type: 'search_ad',
+    bundle_name:    credit.bundle_name ?? null,
     plan_duration:  '1_month',
     status:         'active',
     payment_method: 'wallet',
-    amount_paid:    0, // covered by bundle
+    amount_paid:    0,
     starts_at:      now.toISOString(),
-    expires_at:     expiresAt, // same expiry as the bundle credit
+    expires_at:     expiresAt,
   });
 
   // 4. Deduct credit
+  await supabase
+    .from('bundle_credits')
+    .update({ used_credits: credit.used_credits + 1 })
+    .eq('id', creditId);
+}
+
+/** Use one bundle credit (trending or carousel) to promote an ad */
+export async function useBundleCredit(
+  creditId: string,
+  sellerId: string,
+  productId: string,
+  creditType: 'trending' | 'carousel',
+  expiresAt: string,
+  bundleName: string,
+): Promise<void> {
+  // 1. Get the credit
+  const { data: credit, error: creditError } = await supabase
+    .from('bundle_credits')
+    .select('*')
+    .eq('id', creditId)
+    .eq('seller_id', sellerId)
+    .single();
+
+  if (creditError || !credit) throw new Error('Credit not found');
+  if (credit.used_credits >= credit.total_credits) throw new Error('NO_CREDITS_REMAINING');
+
+  // 2. Check no active promotion of this type for this product
+  const { data: existing } = await supabase
+    .from('promotions')
+    .select('id')
+    .eq('seller_id', sellerId)
+    .eq('product_id', productId)
+    .eq('promotion_type', creditType)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (existing) throw new Error('ALREADY_ACTIVE');
+
+  const now         = new Date();
+  const needsReview = creditType === 'carousel';
+
+  // 3. Create promotion
+  const { data: promo, error: promoError } = await supabase
+    .from('promotions')
+    .insert({
+      seller_id:      sellerId,
+      product_id:     productId,
+      promotion_type: creditType,
+      bundle_name:    bundleName,
+      plan_duration:  '1_month',
+      status:         needsReview ? 'pending' : 'active',
+      payment_method: 'wallet',
+      amount_paid:    0,
+      starts_at:      needsReview ? null : now.toISOString(),
+      expires_at:     needsReview ? null : expiresAt,
+    })
+    .select()
+    .single();
+
+  if (promoError) throw promoError;
+
+  // 4. If carousel, add to admin queue for review
+  if (needsReview && promo) {
+    await supabase.from('admin_queue').insert({
+      promotion_id: promo.id,
+      seller_id:    sellerId,
+      product_id:   productId,
+      status:       'pending',
+    });
+  }
+
+  // 5. Deduct credit
   await supabase
     .from('bundle_credits')
     .update({ used_credits: credit.used_credits + 1 })

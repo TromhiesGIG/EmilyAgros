@@ -25,7 +25,9 @@ export interface Promotion {
 }
 
 export interface SellerPromotionSummary extends Promotion {
-  view_count: number;
+  view_count:    number;
+  product_title: string | null;
+  product_image: string | null;
 }
 
 export interface CarouselSlot {

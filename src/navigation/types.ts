@@ -8,7 +8,6 @@ export type HomeStackParamList = {
   About: undefined;
   DeleteAccount: undefined;
   SignInMethods: undefined;
-  UseCredits: { creditId?: string } | undefined;
   HelpSupport: undefined;
   TransactionHistory: undefined;
   AllCategories: undefined;
@@ -43,48 +42,102 @@ export type HomeStackParamList = {
   LeaveReview: { sellerId: string; sellerName: string };
   // Chat
   ChatDetail: {
-  receiverId: string;
-  sellerName?: string;
-  adId?: string;
-  adTitle?: string;
-  adPrice?: number;
-  adImage?: string;
-  phoneNumber?: string;
-};
+    receiverId: string;
+    sellerName?: string;
+    adId?: string;
+    adTitle?: string;
+    adPrice?: number;
+    adImage?: string;
+    phoneNumber?: string;
+  };
   // Financial
   MyWallet: undefined;
   WalletRecharge: undefined;
-  Subscriptions: undefined;
+  Subscriptions: { initialTab?: string } | undefined;
   PlanManagement: undefined;
-  // Promotions (entry from MyAds Boost button or post-ad success)
+  MyPlan: undefined;
+  ReviewAndPay: {
+    targetPlan:          string;
+    currentSubscription: any;
+    walletBalance:       number;
+  };
+  PaymentGateway: {
+    reviewData:  any;
+    targetPlan:  string;
+    autoRenew:   boolean;
+    userEmail:   string;
+  };
+  PaymentResult: {
+    result:        'success' | 'cancelled' | 'failed' | 'pending';
+    paymentType:   string;
+    planName:      string;
+    payment?:      any;
+    subscription?: any;
+    autoRenew?:    boolean;
+    reference?:    string;
+  };
+  PaymentHistory: {
+    payments: any[];
+  };
+  // Credits
+  MyCredits: undefined;
+  UseCredits: { creditId?: string } | undefined;
+  ApplyCredit: {
+    promotionType:   string;
+    bundleName:      string;
+    productId:       string;
+    productTitle:    string;
+    creditId:        string;
+    creditExpiresAt: string;
+  };
+  // Boosts
+  ChoosePlacement: {
+    productId:    string;
+    productTitle: string;
+    productPrice: number;
+    productImage: string | null;
+  };
+  BoostSummary: {
+    productId:     string;
+    productTitle:  string;
+    productPrice:  number;
+    productImage:  string | null;
+    promotionType: string;
+  };
+  // Promotions
   PromotionType: { productId?: string } | undefined;
   AdSelection: {
-    promotionType: PromotionType;
-    bundleName?: BundleName;
+    promotionType:         PromotionType;
+    bundleName?:           BundleName;
     preselectedProductId?: string;
+    useCredit?:            boolean;
+    creditId?:             string;
+    creditExpiresAt?:      string;
   };
   PlanSelection: {
     promotionType: PromotionType;
-    bundleName?: BundleName;
-    productId: string;
-    productTitle: string;
+    bundleName?:   BundleName;
+    productId:     string;
+    productTitle:  string;
   };
   PromotionPayment: {
     promotionType: PromotionType;
-    bundleName?: BundleName;
-    productId: string;
-    productTitle: string;
-    planDuration: PlanDuration;
-    amount: number;
+    bundleName?:   BundleName;
+    productId:     string;
+    productTitle:  string;
+    planDuration:  PlanDuration;
+    amount:        number;
   };
   PromotionConfirmation: {
     promotionType: PromotionType;
-    planDuration: PlanDuration;
-    expiresAt?: string;
-    status: PromotionStatus;
-    amount?: number;
-    productTitle?: string;
+    planDuration:  PlanDuration;
+    expiresAt?:    string;
+    status:        PromotionStatus;
+    amount?:       number;
+    productTitle?
+    : string;
   };
+  PromotionDetails: { promotionId: string };
   MyPromotions: undefined;
 };
 
@@ -92,40 +145,51 @@ export type PromotionsStackParamList = {
   MyPromotions: undefined;
   PromotionType: { productId?: string } | undefined;
   AdSelection: {
-    promotionType: PromotionType;
-    bundleName?: BundleName;
+    promotionType:         PromotionType;
+    bundleName?:           BundleName;
     preselectedProductId?: string;
+    useCredit?:            boolean;
+    creditId?:             string;
+    creditExpiresAt?:      string;
+  };
+  ApplyCredit: {
+    promotionType:   string;
+    bundleName:      string;
+    productId:       string;
+    productTitle:    string;
+    creditId:        string;
+    creditExpiresAt: string;
   };
   PlanSelection: {
     promotionType: PromotionType;
-    bundleName?: BundleName;
-    productId: string;
-    productTitle: string;
+    bundleName?:   BundleName;
+    productId:     string;
+    productTitle:  string;
   };
   PromotionPayment: {
     promotionType: PromotionType;
-    bundleName?: BundleName;
-    productId: string;
-    productTitle: string;
-    planDuration: PlanDuration;
-    amount: number;
+    bundleName?:   BundleName;
+    productId:     string;
+    productTitle:  string;
+    planDuration:  PlanDuration;
+    amount:        number;
   };
   PromotionConfirmation: {
     promotionType: PromotionType;
-    planDuration: PlanDuration;
-    expiresAt?: string;
-    status: PromotionStatus;
-    amount?: number;
+    planDuration:  PlanDuration;
+    expiresAt?:    string;
+    status:        PromotionStatus;
+    amount?:       number;
     productTitle?: string;
   };
 };
 
 export type RootTabParamList = {
-  HomeTab: undefined;
-  SearchTab: undefined;
-  SellTab: undefined;
-  MessagesTab: undefined;
-  MoreTab: undefined;
+  HomeTab:       undefined;
+  SearchTab:     undefined;
+  SellTab:       undefined;
+  MessagesTab:   undefined;
+  MoreTab:       undefined;
   PromotionsTab: undefined;
 };
 
@@ -138,10 +202,10 @@ export type SellStackParamList = {
     currentSubcategory?: SubCategory;
   };
   PostNewAd: {
-    selectedCategory?: Category;
+    selectedCategory?:    Category;
     selectedSubcategory?: SubCategory;
-    category?: Category;
-    subcategory?: SubCategory;
+    category?:            Category;
+    subcategory?:         SubCategory;
   };
 };
 

@@ -53,21 +53,22 @@ export const MyAdsScreen = ({ navigation }: any) => {
 
         <View style={styles.cardFooter}>
           <Text style={styles.createdText}>
-            {new Date(item.created_at).toLocaleDateString('en-NG', {
+            Created {new Date(item.created_at).toLocaleDateString('en-NG', {
               day: 'numeric', month: 'short', year: 'numeric'
             })}
           </Text>
 
           {item.status === 'Active' ? (
-            // ⚡ Boost button — opens promotion flow pre-selecting this ad
             <TouchableOpacity
               style={styles.boostButton}
-                onPress={() => navigation.navigate('Subscriptions', {
-                  initialTab: 'boost',
-                  preselectedProductId: item.id,
-                })}
+              onPress={() => navigation.navigate('ChoosePlacement', {
+                productId:    item.id,
+                productTitle: item.title,
+                productPrice: item.price,
+                productImage: item.images?.[0] ?? null,
+              })}
             >
-              <Text style={styles.boostButtonText}>⚡ Boost</Text>
+              <Text style={styles.boostButtonText}>Boost</Text>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.reactivateButton}>
